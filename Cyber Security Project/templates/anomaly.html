@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Module 5 - ML Anomaly Detection{% endblock %}
+
+{% block header %}AI-Powered Threat Detection Dashboard{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <div>
+      <h3>Real-Time Traffic Analysis</h3>
+      <p>Using an <b>Isolation Forest</b> ML model to detect anomalous patterns in network traffic.</p>
+    </div>
+    <button class="attack-btn" onclick="generateAttackTraffic()">🚀 Generate Attack Traffic</button>
+  </div>
+
+  <div class="grid four">
+    <div class="stat stat-big"><div class="stat-num">{{ data.total }}</div><div class="stat-lbl">Records Analyzed</div></div>
+    <div class="stat stat-big"><div class="stat-num risk-high">{{ data.anomalies }}</div><div class="stat-lbl">Anomalies Detected</div></div>
+    <div class="stat stat-big"><div class="stat-num risk-low">{{ (data.true_positives / data.anomalies * 100)|round(1) if data.anomalies > 0 else 0 }}%</div><div class="stat-lbl">Model Precision</div></div>
+    <div class="stat stat-big"><div class="stat-num">{{ data.total - data.anomalies }}</div><div class="stat-lbl">Normal Traffic</div></div>
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h3>Live Threat Distribution</h3>
+    <div class="chart-container">
+      <canvas id="scoreChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Traffic Composition</h3>
+    <div class="chart-container">
+      <canvas id="pieChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>🔍 Interactive Threat Tester</h3>
+  <p>Manually simulate network parameters to see if the AI flags them as a threat.</p>
+  <form method="post" class="login-form inline" style="margin-top: 15px;">
+    <label>Packet Size (bytes) <input type="number" step="1" name="packet_size" value="{{ one_result.input.packet_size if one_result else 8000 }}"></label>
+    <label>Requests / Sec <input type="number" step="0.1" name="req_per_sec" value="{{ one_result.input.req_per_sec if one_result else 120 }}"></label>
+    <label>Failed Logins <input type="number" step="1" name="failed_logins" value="{{ one_result.input.failed_logins if one_result else 0 }}"></label>
+    <label>Unusual Port
+      <select name="unusual_port">
+        <option value="0" {% if one_result and one_result.input.unusual_port == 0 %}selected{% endif %}>0 - Normal Port</option>
+        <option value="1" {% if one_result and one_result.input.unusual_port == 1 %}selected{% endif %}>1 - High Risk Port</option>
+      </select>
+    </label>
+    <button class="btn btn-primary">Run ML Analysis</button>
+  </form>
+  {% if one_result %}
+    <div class="pred-box {% if one_result.is_anomaly %}fail{% else %}ok{% endif %}" style="margin-top: 20px;">
+      <div style="font-size: 18px; font-weight: 800;">
+        AI PREDICTION: {{ 'ANOMALY DETECTED 🚨' if one_result.is_anomaly else 'NORMAL TRAFFIC ✅' }}
+      </div>
+      <p style="margin-top: 5px;">Anomaly Score: {{ one_result.score }} (lower is more anomalous)</p>
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Historical Audit Log (Sample)</h3>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          {% for f in data.features %}<th>{{ f.replace('_', ' ').title() }}</th>{% endfor %}
+          <th>True Label</th><th>AI Prediction</th><th>Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data.sample %}
+          <tr class="row-{{ 'high' if row.prediction == 'anomaly' else 'low' }}">
+            {% for f in data.features %}<td>{{ row[f] }}</td>{% endfor %}
+            <td><span class="pill">{{ 'ATTACK' if row.label == 1 else 'NORMAL' }}</span></td>
+            <td><span class="risk-{{ 'high' if row.prediction == 'anomaly' else 'low' }}" style="font-weight: 800;">{{ row.prediction.upper() }}</span></td>
+            <td>{{ row.score }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const SCORE_BINS = {{ data.score_bins|tojson }};
+  const NORMAL = {{ data.normal }};
+  const ANOM   = {{ data.anomalies }};
+
+  function generateAttackTraffic() {
+    showToast("Generating synthetic attack traffic...", "warning");
+    // Simulate multiple anomaly detections in logs
+    for(let i=0; i<3; i++) {
+        setTimeout(() => {
+            fetch('/anomaly', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'packet_size=15000&req_per_sec=500&failed_logins=10&unusual_port=1'
+            });
+        }, i * 500);
+    }
+    setTimeout(() => {
+        showToast("Anomalies detected by AI engine!", "danger");
+        updateRiskScore();
+    }, 2000);
+  }
+</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

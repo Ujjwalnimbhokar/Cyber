@@ -1,0 +1,377 @@
+================================================================================
+   VIVA QUESTION BANK
+   Smart Retail Store Security Audit - College Project
+================================================================================
+
+These are questions a teacher / external examiner is likely to ask, plus
+short, accurate answers in your own words. Read this file at least
+twice before the demo.
+
+There are 8 sections:
+   A. Project overview
+   B. Module 1 - Wireshark / Network sniffing
+   C. Module 2 - SQL Injection
+   D. Module 3 - HTTP vs HTTPS
+   E. Module 4 - MQTT IoT
+   F. Module 5 - Machine-Learning Anomaly Detection
+   G. Module 6 - Cloud IAM
+   H. General cybersecurity fundamentals
+
+================================================================================
+A. PROJECT OVERVIEW
+================================================================================
+
+Q1.  Briefly explain your project in two lines.
+A.   It is a Python Flask web application that simulates a smart retail
+     store and demonstrates six different cybersecurity attacks and
+     their corresponding defenses on a single SOC-style dashboard.
+
+Q2.  Why did you choose a retail store as the scenario?
+A.   A retail store is a relatable, real-world environment that has
+     all the layers we want to demonstrate: a network, a billing
+     application, IoT sensors, a cloud back-end, and login users.
+
+Q3.  Which technologies have you used and why?
+A.   - Python 3 + Flask  : light-weight web framework, easy routing.
+     - SQLite            : zero-setup file database, perfect for demos.
+     - scikit-learn      : provides the Isolation Forest model.
+     - pandas / numpy    : data handling for the ML module.
+     - HTML + CSS + JS   : front-end, no heavy framework needed.
+     - Chart.js          : for the bar and doughnut charts.
+
+Q4.  Is the project online or offline?
+A.   It runs 100% offline on localhost (127.0.0.1:5000). It does not
+     call any external paid API. The only network requests are to
+     CDNs for Chart.js and Toastify which can be replaced by local
+     copies if needed.
+
+Q5.  What is the difference between Vulnerable and Secure mode?
+A.   The whole app has a global toggle. In Vulnerable mode, every
+     module behaves like a poorly-built system (plain HTTP, plain SQL,
+     no MQTT auth, full-access IAM). In Secure mode, every module
+     turns on best practices (TLS, parameterized queries, HMAC,
+     least privilege).
+
+Q6.  How is the risk score calculated?
+A.   It is the sum of three contributors, capped at 100:
+       +40  if the system is in Vulnerable mode,
+       +5   for every recent warning/danger log (max +40),
+       +20  for weak IAM policies in Vulnerable mode.
+
+================================================================================
+B. MODULE 1 - WIRESHARK / NETWORK SNIFFING
+================================================================================
+
+Q7.  What is Wireshark?
+A.   Wireshark is an open-source packet analyser. It captures every
+     packet flowing through a network interface and lets you inspect
+     headers and payloads at every protocol layer.
+
+Q8.  Are you using a real packet capture in this project?
+A.   No. I ship a JSON file (data/sample_packets.json) that mimics
+     what Wireshark would show. This makes the project portable and
+     dependency-free. To use a real capture I would parse a .pcap
+     file with pyshark or scapy.
+
+Q9.  Which packets are flagged as risky and why?
+A.   - HTTP packets that contain "user=...&pass=..." - leaked
+       credentials.
+     - TCP packets with port-scan patterns (many SYNs to common ports).
+     - HTTP URLs containing 'OR'1'='1 - SQL injection style payload.
+     - DNS queries to suspicious / blacklisted domains.
+     - MQTT publishes carrying UNLOCK without authentication.
+
+Q10. How can a network admin defend against sniffing?
+A.   - Use HTTPS / TLS everywhere.
+     - Use VPNs on untrusted networks.
+     - Use switched networks (not hubs).
+     - Use 802.1X for port-level authentication.
+     - Use ARP-spoofing detection.
+
+================================================================================
+C. MODULE 2 - SQL INJECTION
+================================================================================
+
+Q11. What is SQL Injection?
+A.   It is an attack where the user supplies input that becomes part
+     of an SQL statement. Because the application concatenates the
+     input into the query, the attacker can change the meaning of
+     the query.
+
+Q12. Show the attack on your demo.
+A.   In Vulnerable mode, type
+        username:  admin' OR '1'='1 --
+        password:  anything
+     The resulting SQL is
+        SELECT id,username,role FROM users
+        WHERE username='admin' OR '1'='1 --' AND password='anything'
+     "OR '1'='1" makes the WHERE clause always true, so every row in
+     the users table is returned and login succeeds without a real
+     password.
+
+Q13. How do you prevent it?
+A.   Three layers of defense:
+       1. Parameterized queries (cur.execute(sql, (username,))) - the
+          database driver sends the query and the parameters
+          separately, so the input cannot be parsed as SQL.
+       2. Salted SHA-256 password hashing with hmac.compare_digest -
+          even if someone steals the DB, plain passwords are not
+          there, and constant-time compare prevents timing attacks.
+       3. Brute-force lockout (5 fails per minute) at the app layer.
+
+Q14. What is the difference between a parameterized query and an ORM?
+A.   A parameterized query is the low-level API that sends placeholders
+     like ? or :name to the DB engine, which binds them safely.
+     An ORM (e.g. SQLAlchemy) is a higher-level library that
+     automatically uses parameterized queries, plus it adds object
+     mapping and migrations.
+
+Q15. Why store a salted hash and not plain passwords?
+A.   Hashing is a one-way function, so the original password cannot
+     be recovered from the hash. The salt makes the hash unique per
+     user, so an attacker cannot use a precomputed rainbow table.
+
+Q16. Why hmac.compare_digest instead of "==" ?
+A.   Python's "==" short-circuits at the first mismatch, leaking
+     timing information. hmac.compare_digest does a constant-time
+     comparison, which prevents timing-based password guessing.
+
+================================================================================
+D. MODULE 3 - HTTP vs HTTPS
+================================================================================
+
+Q17. What is the difference between HTTP and HTTPS?
+A.   HTTPS = HTTP over TLS. The HTTP messages are exactly the same,
+     but the channel is encrypted with TLS so no one in the middle
+     can read or modify them.
+
+Q18. What is TLS?
+A.   Transport Layer Security. A protocol that uses asymmetric
+     cryptography (RSA / ECDSA) for the handshake and key exchange,
+     and symmetric cryptography (AES-GCM, ChaCha20) for the bulk
+     data. It also authenticates the server with an X.509 certificate
+     signed by a trusted CA.
+
+Q19. What is the role of the certificate?
+A.   It binds a domain name to a public key, signed by a Certificate
+     Authority. The browser verifies the certificate chain so the
+     user knows they are talking to the genuine server.
+
+Q20. What does HSTS do?
+A.   HTTP Strict Transport Security tells the browser to *only* use
+     HTTPS for this domain for a given period, preventing downgrade
+     attacks (sslstrip).
+
+================================================================================
+E. MODULE 4 - MQTT IoT
+================================================================================
+
+Q21. What is MQTT?
+A.   Message Queuing Telemetry Transport. A lightweight publish-
+     subscribe protocol designed for IoT devices over unreliable
+     networks. Devices publish messages to a "topic" through a
+     broker; subscribers receive every message published to that
+     topic.
+
+Q22. Where is the queue in your project?
+A.   The MQTT broker (port 1883 insecure, 8883 secure with TLS) is
+     the queue. Each topic - store/sensor/fridge, store/sensor/door,
+     etc. - is a separate publish-subscribe channel.
+
+Q23. What is the attack you simulate?
+A.   An attacker on the same network publishes "UNLOCK" to the
+     topic store/sensor/door without any authentication. Because
+     the broker accepts anyone, the door controller acts on it.
+
+Q24. What three defenses are added in Secure mode?
+A.   1. Username + password authentication on the broker.
+     2. TLS 1.3 transport encryption (port 8883).
+     3. HMAC-SHA256 signature on every payload, computed with a
+        shared secret. The broker / consumer verifies the signature
+        before acting; tampered messages are dropped.
+
+Q25. What does HMAC stand for and what does it guarantee?
+A.   Hash-based Message Authentication Code. It guarantees both
+     integrity (the message was not modified) and authenticity (it
+     was created by someone who knows the shared secret). It is built
+     by combining a hash function (SHA-256) with the secret key.
+
+Q26. What is the difference between MQTT and HTTP for IoT?
+A.   HTTP is request/response - the client always asks. MQTT is
+     publish/subscribe - sensors push data when something changes,
+     which is much more efficient for low-power devices.
+
+================================================================================
+F. MODULE 5 - MACHINE-LEARNING ANOMALY DETECTION
+================================================================================
+
+Q27. What is anomaly detection?
+A.   The task of identifying records that do not look like the
+     majority of "normal" records. In our case the records are
+     network-traffic features.
+
+Q28. What model did you use and why?
+A.   Isolation Forest. It is unsupervised, fast to train, scales
+     well to big data, and works without labelled attack data. It
+     isolates points by random splits; anomalies need fewer splits
+     because they are sparser.
+
+Q29. What features are you using?
+A.   packet_size, req_per_sec, failed_logins, unusual_port (a 0/1
+     flag). Together they capture DDoS-like, brute-force-like and
+     port-scan-like behaviour.
+
+Q30. Why these features and not raw packets?
+A.   Numeric, low-cardinality features are easy for the model to
+     learn from a small synthetic dataset, and they map directly to
+     real SOC dashboards. Raw packet bytes would need a deep network
+     and much more data.
+
+Q31. What is the contamination parameter?
+A.   It is the expected fraction of anomalies in the training data.
+     I set 0.17 because my synthetic set has ~80 attack rows out of
+     480 (~17%).
+
+Q32. How do you measure model performance?
+A.   The dataset has a "label" column (kept for evaluation only).
+     We compute true positives (predicted anomaly AND label=1) and
+     false positives (predicted anomaly AND label=0), and from those
+     a precision percentage shown on the dashboard.
+
+Q33. What is the difference between supervised and unsupervised
+     learning?
+A.   Supervised learning trains on labelled examples (input -> known
+     output). Unsupervised learning has no labels - the model finds
+     structure on its own. Isolation Forest is unsupervised.
+
+Q34. Why is anomaly detection important in cybersecurity?
+A.   Signature-based tools (antivirus, WAF rules) only catch attacks
+     they have seen before. Anomaly detection catches *new* attacks
+     by spotting behaviour that does not match the baseline.
+
+================================================================================
+G. MODULE 6 - CLOUD IAM
+================================================================================
+
+Q35. What is IAM?
+A.   Identity and Access Management. A cloud provider's permission
+     system that decides which user / role can perform which action
+     on which resource.
+
+Q36. What is the principle of least privilege?
+A.   Give every identity exactly the permissions it needs to do its
+     job, and nothing more. This limits the blast radius if the
+     identity is compromised.
+
+Q37. What makes the insecure policy a 100/100 risk?
+A.   Effect: Allow, Action: "*", Resource: "*", Principal: "*".
+     That is full access on every resource for any principal - the
+     worst combination possible.
+
+Q38. What protections are in the secure policy?
+A.   - Specific actions only (s3:GetObject, s3:PutObject).
+     - Scoped to one bucket (retail-billing-prod).
+     - A Condition that requires the request to come from a specific
+       VPC.
+     - An explicit Deny on s3:DeleteObject and s3:DeleteBucket.
+     - Follows the principle of least privilege.
+
+Q39. Why is an explicit Deny stronger than just not granting Allow?
+A.   In AWS, an explicit Deny always wins, even if some other policy
+     accidentally grants Allow. This is "defense in depth".
+
+Q40. How would you detect IAM misconfigurations in the real world?
+A.   - Use AWS IAM Access Analyzer (built-in service).
+     - Use static-analysis tools like cfn-nag or Checkov on
+       CloudFormation / Terraform.
+     - Enable CloudTrail and review who did what.
+
+================================================================================
+H. GENERAL CYBERSECURITY FUNDAMENTALS
+================================================================================
+
+Q41. What is the CIA Triad?
+A.   The three core security goals:
+       - Confidentiality - only authorised people see the data.
+       - Integrity       - data is not modified by the wrong people.
+       - Availability    - data and services stay reachable for
+                           authorised users.
+     My project addresses all three: TLS for confidentiality, HMAC
+     and parameterized queries for integrity, ML detection and
+     least-privilege IAM for availability.
+
+Q42. What is "defense in depth"?
+A.   Layering multiple independent defenses so that the failure of
+     any single one does not compromise the system. In my project I
+     show layers at network (TLS), application (parameterized SQL),
+     IoT (HMAC), detection (ML), and cloud (IAM) levels.
+
+Q43. What is the difference between authentication and authorization?
+A.   Authentication = "who are you?" - proving identity (passwords,
+     certificates, MFA).
+     Authorization  = "what are you allowed to do?" - checking
+     permissions (IAM policies, RBAC).
+
+Q44. What is the difference between hashing and encryption?
+A.   Encryption is two-way: the original data can be recovered with
+     the right key (used for confidentiality).
+     Hashing is one-way: the input cannot be recovered from the
+     hash (used for integrity and password storage).
+
+Q45. What is symmetric vs asymmetric encryption?
+A.   Symmetric uses the same key for encrypt and decrypt
+     (AES, ChaCha20) - fast, used for bulk data.
+     Asymmetric uses a public key to encrypt and a private key to
+     decrypt (RSA, ECC) - slower, used for key exchange and signing.
+
+Q46. What is OWASP Top 10?
+A.   A list maintained by OWASP (Open Worldwide Application Security
+     Project) of the ten most critical web application security
+     risks. My project demonstrates A01 (Broken Access Control), A02
+     (Cryptographic Failures), A03 (Injection), A05 (Security
+     Misconfiguration), A07 (Auth Failures), and A09 (Logging /
+     Monitoring Failures).
+
+Q47. What is a SOC?
+A.   Security Operations Center - the team and tools that monitor a
+     company's systems 24/7 for attacks. My dashboard mimics a
+     simplified SOC view: live logs, risk score, attack timeline.
+
+Q48. What is a WAF?
+A.   Web Application Firewall - sits in front of the web server and
+     blocks malicious HTTP traffic (SQL injection, XSS, path
+     traversal) using signatures and rules.
+
+Q49. What is the difference between a vulnerability, threat, exploit
+     and risk?
+A.   - Vulnerability: a weakness in the system.
+     - Threat:        anything (person, malware) that could exploit
+                      that weakness.
+     - Exploit:       the actual code or technique used to take
+                      advantage of the vulnerability.
+     - Risk:          probability * impact of the threat exploiting
+                      the vulnerability.
+
+Q50. If you were to extend this project, what would you add?
+A.   - Real packet capture using scapy / pyshark.
+     - bcrypt / argon2 instead of SHA-256 for passwords.
+     - JWT-based session tokens with short expiry.
+     - A real Mosquitto broker over TLS for the MQTT module.
+     - More ML models (One-Class SVM, Autoencoder) for comparison.
+     - A "chatbot SOC analyst" using a local LLM to summarise logs.
+
+================================================================================
+TIPS FOR THE VIVA
+================================================================================
+
+1. Stay calm. If you don't know an answer, say "I am not sure but I
+   think ..." and reason out loud - teachers reward thinking.
+2. Use the technical vocabulary: parameterized query, salted hash,
+   HMAC, TLS, least privilege, defense in depth.
+3. Whenever you mention a defense, also mention the attack it stops.
+4. If you are asked "what is the limitation of your project?", a
+   safe answer is: "It uses simulated packets and an in-memory MQTT
+   broker so it runs anywhere; in production we would replace these
+   with real PCAP capture and a real Mosquitto broker, plus
+   bcrypt/argon2 instead of SHA-256."
+5. Always thank the teacher at the end.

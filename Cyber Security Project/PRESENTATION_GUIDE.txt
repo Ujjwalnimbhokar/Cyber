@@ -1,0 +1,304 @@
+================================================================================
+   SMART RETAIL STORE SECURITY AUDIT
+   How to present this project to your teacher
+================================================================================
+
+Total presentation time      : 10 - 15 minutes
+Demo time                    : ~7 minutes
+Q&A time                     : ~3 - 5 minutes
+
+================================================================================
+0. ONE-DAY-BEFORE CHECKLIST (do this the night before)
+================================================================================
+
+1.  Open PowerShell in the project folder.
+2.  Run, in order:
+        python -m venv .venv
+        .\.venv\Scripts\Activate.ps1
+        pip install -r requirements.txt
+        python database/init_db.py
+        python ml/generate_dataset.py
+        python ml/train_model.py
+        python app.py
+3.  Open http://127.0.0.1:5000 in Chrome / Edge.
+4.  Click around every page once so the browser caches everything and so
+    you know nothing crashes.
+5.  Keep the browser AND the PowerShell terminal both visible on screen
+    during the demo (the terminal proves the app is real).
+6.  Have the file PRESENTATION_GUIDE.txt and VIVA_QUESTIONS.txt open in
+    a second monitor / phone for reference.
+
+================================================================================
+1. INTRODUCTION  (about 1 minute)
+================================================================================
+
+Suggested opening line:
+
+    "Good morning Sir / Ma'am. My project is called the Smart Retail
+     Store Security Audit. It is a Python Flask web application that
+     simulates a small retail store and demonstrates six core
+     cybersecurity concepts on one dashboard - from network sniffing
+     and SQL injection to IoT and Cloud IAM, plus a Machine-Learning
+     anomaly detector. Every module has a Vulnerable mode and a Secure
+     mode so we can compare attack vs. defense side-by-side."
+
+Things to mention right at the start:
+
+   *  Built with: Python 3, Flask, SQLite, scikit-learn (Isolation
+      Forest), Chart.js, plain HTML / CSS / JavaScript.
+   *  100% offline, no paid services, no API keys.
+   *  6 modules + 1 SOC dashboard + 1 live log terminal + 1 about page.
+
+================================================================================
+2. ARCHITECTURE OVERVIEW  (about 1 minute)
+================================================================================
+
+Open the "Security Concepts" page (sidebar -> 📘 Security Concepts).
+
+Talk about, in this order:
+
+   1. The CIA Triad (Confidentiality, Integrity, Availability) and tell
+      the teacher which module covers which.
+   2. Defense-in-Depth layers (Network -> Application -> IoT ->
+      Detection -> Cloud).
+   3. The OWASP Top 10 mapping table on screen - each module hits a
+      different OWASP category.
+
+Key sentence:
+
+    "I deliberately mapped every module to OWASP Top 10 and the CIA
+     Triad, so the project does not just demonstrate code, it
+     demonstrates the *why* behind each defense."
+
+================================================================================
+3. THE SOC DASHBOARD  (about 1 minute)
+================================================================================
+
+Go to "/" (the dashboard).
+
+Point out:
+
+   *  System Risk Score in the sidebar (live, updates every 3 - 5 s).
+   *  System health badge at top right (HEALTHY / AT RISK / CRITICAL).
+   *  The Vulnerable / Secure toggle - explain it switches the whole
+      app between insecure defaults and hardened defaults.
+   *  Click the big red "Run Full Attack Simulation" button.
+        - Three attacks fire one after another.
+        - Watch the timeline on the right populate live.
+        - Watch the risk score grow.
+   *  Toggle to Secure mode and run the same scenario again - score
+      stays low, all attacks are blocked.
+
+================================================================================
+4. MODULE-BY-MODULE DEMO  (about 5 minutes total)
+================================================================================
+
+Speak ~45 seconds per module. Use the script below.
+
+--------------------------------------------------------------------------------
+4.1 Module 1 - Wireshark Traffic Simulation        (sidebar -> 🔍)
+--------------------------------------------------------------------------------
+
+Click "Start Live Capture". Packets stream into the table one by one.
+
+Say:
+
+    "This is a synthetic packet capture, similar to what real
+     Wireshark would show. The backend parses every packet, counts
+     protocols, and flags anything risky. Notice the rows highlighted
+     in red:
+       - Packet 3: HTTP POST /login with the password in clear text.
+       - Packet 6: an MQTT UNLOCK command with no authentication.
+       - Packet 8: a TCP port scan from an external IP.
+       - Packet 9: an SQL-injection style URL.
+       - Packet 10: a DNS query to a malware C2 domain."
+
+--------------------------------------------------------------------------------
+4.2 Module 2 - SQL Injection on Billing Login       (sidebar -> 🔑)
+--------------------------------------------------------------------------------
+
+Make sure the global toggle is set to VULNERABLE.
+
+In the username field type:    admin' OR '1'='1 --
+In the password field type:    anything
+Press Login.
+
+The page shows:
+   *  The exact SQL that ran (string-concatenated).
+   *  Multiple rows returned - meaning the WHERE clause was bypassed.
+   *  An EXPLOIT entry in the live logs.
+
+Now flip the toggle to SECURE and submit the same payload.
+   *  Login fails.
+   *  The SQL shown is parameterized.
+   *  A "Defenses applied" box lists:
+        - Parameterized query
+        - Salted SHA-256 hash compared with constant-time hmac
+        - 5-attempts-per-minute brute-force lockout
+        - Generic error message
+
+Press the Login button 5 more times rapidly with a wrong password to
+trigger the lockout - the page will say
+"Account temporarily locked".
+
+Say:
+
+    "This is the Application-layer defense: even if a user types a
+     dangerous payload, the database treats it as a literal string,
+     not as SQL code. And brute force is stopped by rate-limiting at
+     the server."
+
+--------------------------------------------------------------------------------
+4.3 Module 3 - HTTP vs HTTPS                        (sidebar -> 🌐)
+--------------------------------------------------------------------------------
+
+Show the side-by-side card.
+
+Say:
+
+    "On the left I show what a sniffer on the same Wi-Fi sees during
+     an HTTP login - the password is in plain text. On the right is
+     the HTTPS version, where the entire body is replaced by TLS 1.3
+     ciphertext. Below that I show what the *server* stores - never
+     the password itself, only a salted SHA-256 hash. So even if the
+     database is stolen, the attacker still cannot log in."
+
+Click "Simulate Sniffing Attack" - the pipeline overlay plays the 5
+stages: Attack -> Detect -> Analyze -> Defend -> Block.
+
+--------------------------------------------------------------------------------
+4.4 Module 4 - MQTT IoT Security                    (sidebar -> 📡)
+--------------------------------------------------------------------------------
+
+Click "Refresh Feed" to show messages streaming in.
+
+Say:
+
+    "Retail stores use IoT sensors - fridges, shelf weight, door
+     locks - and they usually publish through MQTT. The left panel
+     uses port 1883 with no authentication, no TLS, and no message
+     signing. You can see a message saying 'UNLOCK (spoofed by
+     attacker)' which would physically open the door. The right panel
+     uses port 8883 with TLS 1.3, username/password, and an HMAC-SHA256
+     signature on every payload, so a tampered message is rejected."
+
+Click "Simulate Spoofed Command" - in vulnerable mode the door is
+unlocked, in secure mode the spoof is rejected.
+
+--------------------------------------------------------------------------------
+4.5 Module 5 - ML Anomaly Detection                 (sidebar -> 🤖)
+--------------------------------------------------------------------------------
+
+Show the four KPIs at the top, then the bar chart and pie chart.
+
+Say:
+
+    "I trained an Isolation Forest from scikit-learn on a synthetic
+     dataset of 480 rows. The features are packet size, requests per
+     second, failed logins, and a flag for unusual destination port.
+     About 17% of the data is attack-like (DDoS, brute force,
+     port-scan patterns). The model groups normal traffic together and
+     isolates anomalies - it does not need labelled data. The
+     dashboard shows the precision of the model on the labelled
+     evaluation set."
+
+In the "Interactive Threat Tester" form, enter:
+   packet_size  = 9000
+   req_per_sec  = 200
+   failed_logins= 0
+   unusual_port = 1
+Press "Run ML Analysis" - the model flags it as ANOMALY.
+
+Now enter normal values (1000, 5, 0, 0) - it predicts NORMAL.
+
+--------------------------------------------------------------------------------
+4.6 Module 6 - Cloud IAM Review                     (sidebar -> ☁️)
+--------------------------------------------------------------------------------
+
+Show the two policies side by side.
+
+Say:
+
+    "On the left is a real-world bad policy: Allow everything,
+     everywhere, for everyone. The risk score is 100 out of 100.
+     On the right is a least-privilege policy: only s3:GetObject and
+     s3:PutObject on one bucket, only from a specific VPC, plus an
+     explicit Deny on s3:DeleteObject. Risk score is 0."
+
+Scroll down to the "Interactive Policy Auditor" and paste this
+example:
+
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        { "Effect": "Allow", "Action": "*", "Resource": "*" }
+      ]
+    }
+
+Click "Analyze Policy" - the auditor flags both wildcards.
+
+--------------------------------------------------------------------------------
+4.7 The Live Security Logs                          (sidebar -> 📜)
+--------------------------------------------------------------------------------
+
+Open the live logs page.
+
+Say:
+
+    "This terminal is the SOC analyst's view. Every action across
+     every module - attacks, defenses, ML alerts - is timestamped and
+     coloured by severity, and updates every 2 seconds via AJAX.
+     This is what a real Security Operations Center analyst sees."
+
+================================================================================
+5. CONCLUSION & WRAP-UP  (about 1 minute)
+================================================================================
+
+End with:
+
+    "To summarise:
+       - I built one Flask application that demonstrates six different
+         classes of cybersecurity vulnerability.
+       - Every module has a Vulnerable mode and a Secure mode, so the
+         attack and the defense are visible at the same time.
+       - The dashboard correlates everything into a single risk score
+         and a live event log, just like a SOC.
+       - The Machine-Learning component shows that detection is the
+         last line of defense when prevention fails.
+     Thank you, I am happy to take questions."
+
+================================================================================
+6. SAFETY NETS - what to do if something breaks
+================================================================================
+
+a)  "no such table: users" on the Billing page
+       ->  Run:  python database/init_db.py
+
+b)  "Model not trained yet" on the Anomaly page
+       ->  Run:
+           python ml/generate_dataset.py
+           python ml/train_model.py
+
+c)  Charts don't show
+       ->  Check Internet (Chart.js is loaded from a CDN).
+           If offline, open Module 5 anyway - the table still works.
+
+d)  Port 5000 already in use
+       ->  Change app.run(... port=5000) to 5050 in app.py.
+
+e)  Web page looks broken
+       ->  Press Ctrl+F5 to hard-refresh and clear cache.
+
+================================================================================
+7. WHAT TO HIGHLIGHT TO IMPRESS THE TEACHER
+================================================================================
+
+   1. Mention the CIA Triad and OWASP Top 10 explicitly - teachers
+      love seeing standard frameworks.
+   2. Mention "Defense in Depth" when you switch to secure mode.
+   3. Mention "Principle of Least Privilege" on the IAM page.
+   4. Use the words "parameterized query", "salted hash", "HMAC",
+      "TLS 1.3", "Isolation Forest", "anomaly score", "least
+      privilege", "explicit Deny" - they show vocabulary mastery.
+   5. End by saying the project is fully offline and self-contained,
+      so the teacher can re-run it later from the README.
